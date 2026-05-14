@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Scanner - Konsert</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0f0c29;
+            background: linear-gradient(to right, #24243e, #302b63, #0f0c29);
+            color: white;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        #reader {
+            width: 100%;
+            max-width: 500px;
+            margin: 20px auto;
+            border: 2px solid #00f2fe;
+            border-radius: 15px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .result-card {
+            display: none;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .status-success { color: #00ff88; font-weight: bold; }
+        .status-error { color: #ff4b2b; font-weight: bold; }
+        .btn {
+            background: #00f2fe;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            color: #0f0c29;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+        }
+        .btn-back { background: #555; color: white; }
+    </style>
+</head>
+<body>
+    <h1>🎟 Konsert Scanner</h1>
+    <div id="reader"></div>
+    
+    <div id="result" class="result-card">
+        <h2 id="status"></h2>
+        <div id="info" style="text-align: left; margin: 15px 0;">
+            <p><strong>Ism:</strong> <span id="res-name"></span></p>
+            <p><strong>Qator:</strong> <span id="res-row"></span></p>
+            <p><strong>Joy:</strong> <span id="res-seat"></span></p>
+            <p><strong>Vaqt:</strong> <span id="res-time"></span></p>
+        </div>
+        <button id="confirm-btn" class="btn">TASDIQLASH</button>
+        <button onclick="resetScanner()" class="btn btn-back">KEYINGI</button>
+    </div>
+
+    <script>
+        const html5QrCode = new Html5Qrcode("reader");
+        let lastQr = null;
+
+        function onScanSuccess(decodedText, decodedResult) {
+            if (decodedText === lastQr) return;
+            lastQr = decodedText;
+            
+            // Stop scanner to show result
+            html5QrCode.stop().then(() => {
+                verifyQr(decodedText);
+            });
+        }
+
+        async function verifyQr(uuid) {
+            const statusEl = document.getElementById('status');
+            const resultCard = document.getElementById('result');
+            
+            try {
+                // In a real app, this would be your bot API URL
+                const response = await fetch(`/api/verify?qr=${uuid}`);
+                const data = await response.json();
+                
+                resultCard.style.display = 'block';
+                
+                if (data.success) {
+                    statusEl.innerText = "✅ VALID CHIPIK";
+                    statusEl.className = "status-success";
+                    document.getElementById('res-name').innerText = data.name;
+                    document.getElementById('res-row').innerText = data.row;
+                    document.getElementById('res-seat').innerText = data.seat;
+                    document.getElementById('res-time').innerText = data.time;
+                    document.getElementById('confirm-btn').style.display = 'inline-block';
+                    document.getElementById('confirm-btn').onclick = () => confirmEntry(uuid);
+                } else {
+                    statusEl.innerText = "❌ " + data.message;
+                    statusEl.className = "status-error";
+                    document.getElementById('info').style.display = 'none';
+                    document.getElementById('confirm-btn').style.display = 'none';
+                }
+            } catch (err) {
+                statusEl.innerText = "❌ Aloqa xatosi";
+                statusEl.className = "status-error";
+                resultCard.style.display = 'block';
+            }
+        }
+
+        async function confirmEntry(uuid) {
+            const response = await fetch(`/api/confirm?qr=${uuid}`, { method: 'POST' });
+            const data = await response.json();
+            if (data.success) {
+                alert("Muvaffaqiyatli kiritildi!");
+                resetScanner();
+            } else {
+                alert("Xato: " + data.message);
+            }
+        }
+
+        function resetScanner() {
+            lastQr = null;
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('info').style.display = 'block';
+            startScanner();
+        }
+
+        function startScanner() {
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                onScanSuccess
+            );
+        }
+
+        startScanner();
+    </script>
+</body>
+</html>

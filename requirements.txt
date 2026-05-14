@@ -1,0 +1,10 @@
+aiogram
+python-dotenv
+sqlalchemy
+aiosqlite
+pillow
+qrcode[pil]
+aiohttp
+pyqrcode
+pypng
+asyncpg
