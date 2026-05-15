@@ -1,5 +1,36 @@
-venv
+# --- Xavfsizlik va Maxfiy fayllar ---
+.env
+.env.*
+*.pem
+secrets.json
+
+# --- Python va Virtual muhit (Juda muhim) ---
 venv/
+env/
 .venv/
-venv\
-.venv\
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- IDE va Muharrir fayllari ---
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- Operatsion tizim fayllari ---
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# --- Ma'lumotlar bazasi va Loglar ---
+*.sqlite3
+*.db
+*.log
+logs/
+
+# --- Kesh va Vaqtinchalik fayllar ---
+.pytest_cache/
+.coverage
+htmlcov/

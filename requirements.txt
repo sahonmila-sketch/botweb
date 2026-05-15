@@ -1,10 +1,7 @@
-aiogram
+aiogram>=3.0.0
 python-dotenv
-sqlalchemy
-aiosqlite
-pillow
+SQLAlchemy>=2.0.0
+asyncpg
+Pillow
 qrcode[pil]
 aiohttp
-pyqrcode
-pypng
-asyncpg

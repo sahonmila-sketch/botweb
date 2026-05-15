@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QR Scanner - Konsert</title>
+    <title>QR Scanner – Konsert</title>
     <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
         body {
@@ -43,105 +43,158 @@
         .btn {
             background: #00f2fe;
             border: none;
-            padding: 10px 20px;
-            border-radius: 5px;
+            padding: 12px 25px;
+            border-radius: 8px;
             color: #0f0c29;
             font-weight: bold;
             cursor: pointer;
             margin: 10px;
+            font-size: 16px;
         }
         .btn-back { background: #555; color: white; }
+        .loading { font-style: italic; color: #aaa; }
     </style>
 </head>
 <body>
-    <h1>🎟 Konsert Scanner</h1>
+    <h1> 🎟  Konsert Scanner</h1>
+    
     <div id="reader"></div>
     
     <div id="result" class="result-card">
         <h2 id="status"></h2>
-        <div id="info" style="text-align: left; margin: 15px 0;">
+        <div id="info" style="text-align: left; margin: 15px 0; display: none;">
             <p><strong>Ism:</strong> <span id="res-name"></span></p>
             <p><strong>Qator:</strong> <span id="res-row"></span></p>
             <p><strong>Joy:</strong> <span id="res-seat"></span></p>
             <p><strong>Vaqt:</strong> <span id="res-time"></span></p>
         </div>
-        <button id="confirm-btn" class="btn">TASDIQLASH</button>
-        <button onclick="resetScanner()" class="btn btn-back">KEYINGI</button>
+        <div id="action-buttons">
+            <button id="confirm-btn" class="btn" style="display: none;">TASDIQLASH</button>
+            <button onclick="resetScanner()" class="btn btn-back">KEYINGI</button>
+        </div>
     </div>
 
     <script>
         const html5QrCode = new Html5Qrcode("reader");
         let lastQr = null;
 
+        // DIQQAT: Ngrok manzilingizni tekshiring!
+        const API_URL = "https://festive-emerald-divisibly.ngrok-free.dev";
+
+        // Ngrok 403 xatosini chetlab o'tish uchun maxsus headerlar
+        const HEADERS = {
+            "ngrok-skip-browser-warning": "69420",
+            "Accept": "application/json",
+            "Content-Type": "application/json"
+        };
+
         function onScanSuccess(decodedText, decodedResult) {
             if (decodedText === lastQr) return;
             lastQr = decodedText;
             
-            // Stop scanner to show result
+            // Skanerni to'xtatib, natijani tekshirishga o'tamiz
             html5QrCode.stop().then(() => {
                 verifyQr(decodedText);
-            });
+            }).catch(err => console.error("Skanerni to'xtatishda xato:", err));
         }
-
+        
         async function verifyQr(uuid) {
             const statusEl = document.getElementById('status');
             const resultCard = document.getElementById('result');
+            const infoEl = document.getElementById('info');
+            const confirmBtn = document.getElementById('confirm-btn');
             
+            statusEl.innerText = "Tekshirilmoqda...";
+            statusEl.className = "";
+            resultCard.style.display = 'block';
+            infoEl.style.display = 'none';
+            confirmBtn.style.display = 'none';
+
             try {
-                // In a real app, this would be your bot API URL
-                const response = await fetch(`/api/verify?qr=${uuid}`);
+                const response = await fetch(`${API_URL}/api/verify?qr=${uuid}`, {
+                    method: 'GET',
+                    headers: HEADERS
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Xato kodi: ${response.status}`);
+                }
+
                 const data = await response.json();
-                
-                resultCard.style.display = 'block';
                 
                 if (data.success) {
                     statusEl.innerText = "✅ VALID CHIPIK";
                     statusEl.className = "status-success";
+                    infoEl.style.display = 'block';
                     document.getElementById('res-name').innerText = data.name;
                     document.getElementById('res-row').innerText = data.row;
                     document.getElementById('res-seat').innerText = data.seat;
                     document.getElementById('res-time').innerText = data.time;
-                    document.getElementById('confirm-btn').style.display = 'inline-block';
-                    document.getElementById('confirm-btn').onclick = () => confirmEntry(uuid);
+                    confirmBtn.style.display = 'inline-block';
+                    confirmBtn.onclick = () => confirmEntry(uuid);
                 } else {
                     statusEl.innerText = "❌ " + data.message;
                     statusEl.className = "status-error";
-                    document.getElementById('info').style.display = 'none';
-                    document.getElementById('confirm-btn').style.display = 'none';
                 }
             } catch (err) {
-                statusEl.innerText = "❌ Aloqa xatosi";
+                console.error("Aloqa xatosi:", err);
+                statusEl.innerText = "❌ Aloqa xatosi (403/Connection)";
                 statusEl.className = "status-error";
-                resultCard.style.display = 'block';
             }
         }
 
         async function confirmEntry(uuid) {
-            const response = await fetch(`/api/confirm?qr=${uuid}`, { method: 'POST' });
-            const data = await response.json();
-            if (data.success) {
-                alert("Muvaffaqiyatli kiritildi!");
-                resetScanner();
-            } else {
-                alert("Xato: " + data.message);
+            const confirmBtn = document.getElementById('confirm-btn');
+            confirmBtn.disabled = true;
+            confirmBtn.innerText = "TASDIQLANMOQDA...";
+
+            try {
+                const response = await fetch(`${API_URL}/api/confirm?qr=${uuid}`, { 
+                    method: 'POST',
+                    headers: HEADERS
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert("Muvaffaqiyatli kiritildi!");
+                    resetScanner();
+                } else {
+                    alert("Xato: " + data.message);
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerText = "TASDIQLASH";
+                }
+            } catch (err) {
+                alert("Server bilan aloqa uzildi!");
+                confirmBtn.disabled = false;
+                confirmBtn.innerText = "TASDIQLASH";
             }
         }
 
         function resetScanner() {
             lastQr = null;
             document.getElementById('result').style.display = 'none';
-            document.getElementById('info').style.display = 'block';
+            const confirmBtn = document.getElementById('confirm-btn');
+            confirmBtn.disabled = false;
+            confirmBtn.innerText = "TASDIQLASH";
             startScanner();
         }
 
         function startScanner() {
             html5QrCode.start(
                 { facingMode: "environment" },
-                { fps: 10, qrbox: { width: 250, height: 250 } },
+                { 
+                    fps: 10, 
+                    qrbox: { width: 250, height: 250 },
+                    aspectRatio: 1.0 
+                },
                 onScanSuccess
-            );
+            ).catch(err => {
+                console.error("Kamera ishga tushmadi:", err);
+                alert("Kameraga ruxsat berilmadi yoki xatolik yuz berdi!");
+            });
         }
 
+        // Dasturni boshlash
         startScanner();
     </script>
 </body>
